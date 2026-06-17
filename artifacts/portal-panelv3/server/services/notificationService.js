@@ -1,16 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
 import config from '../config/workflow.config.js';
-import { logger } from './logService.js';
+import { getAdminClient } from '../utils/supabaseAdmin.js';
+import { createLogger } from '../utils/logger.js';
+
+const logger = createLogger('notifications');
 
 export class NotificationService {
-  static getAdminClient() {
-    return createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
-  }
-
   static buildHTML(name, title, message) {
     const { LOGO_URL } = config.email;
     return `<!DOCTYPE html>
@@ -67,7 +61,8 @@ export class NotificationService {
   }
 
   static async notifyMember({ memberId, memberEmail, memberName, type, title, message }) {
-    const supabase = this.getAdminClient();
+    const supabase = getAdminClient();
+
     try {
       await supabase.from('notifications').insert([{
         member_id: memberId,
@@ -82,25 +77,25 @@ export class NotificationService {
 
     if (memberEmail) {
       try {
-        const payload = {
-          from: config.email.FROM,
-          to: [memberEmail],
-          subject: `${title}`,
-          html: this.buildHTML(memberName, title, message),
-        };
         const emailRes = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            from: config.email.FROM,
+            to: [memberEmail],
+            subject: `${title}`,
+            html: this.buildHTML(memberName, title, message),
+          }),
         });
+
         if (!emailRes.ok) {
           const errText = await emailRes.text();
           logger.error('External notification dispatch failed', { status: emailRes.status, error: errText, memberId });
         } else {
-          logger.info(`Dispatched email notification successfully`, { memberEmail, action: config.logActions.EMAIL_SENT });
+          logger.info('Dispatched email notification successfully', { memberEmail, action: config.logActions.EMAIL_SENT });
         }
       } catch (err) {
         logger.error('Notification connection transmission error', { error: err.message, memberId });
@@ -109,7 +104,7 @@ export class NotificationService {
   }
 
   static async getNotificationsForMember(memberId) {
-    const supabase = this.getAdminClient();
+    const supabase = getAdminClient();
     const { data, error } = await supabase
       .from('notifications')
       .select('*')
@@ -120,7 +115,7 @@ export class NotificationService {
   }
 
   static async markAsRead(id, memberId) {
-    const supabase = this.getAdminClient();
+    const supabase = getAdminClient();
     if (id) {
       const { error } = await supabase
         .from('notifications')

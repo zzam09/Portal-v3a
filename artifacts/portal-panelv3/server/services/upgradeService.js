@@ -1,24 +1,16 @@
-import { createClient } from '@supabase/supabase-js';
 import config from '../config/workflow.config.js';
+import { getAdminClient } from '../utils/supabaseAdmin.js';
 import NotificationService from './notificationService.js';
 import LogService from './logService.js';
 
 export class UpgradeService {
-  static getAdminClient() {
-    return createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
-  }
-
   static async getRequests(status) {
-    const supabase = this.getAdminClient();
+    const supabase = getAdminClient();
     let query = supabase
       .from('upgrade_requests')
       .select('*')
       .order('created_at', { ascending: false });
-    
+
     if (status) {
       query = query.eq('status', status);
     }
@@ -28,9 +20,8 @@ export class UpgradeService {
   }
 
   static async requestUpgrade({ memberId, memberEmail, memberName, currentTier, requestedTier }) {
-    const supabase = this.getAdminClient();
+    const supabase = getAdminClient();
 
-    // Check existing pending request
     const { data: existing } = await supabase
       .from('upgrade_requests')
       .select('id')
@@ -51,7 +42,7 @@ export class UpgradeService {
         member_name: memberName,
         current_tier: currentTier,
         requested_tier: requestedTier,
-        status: config.statuses.PENDING
+        status: config.statuses.PENDING,
       }])
       .select()
       .single();
@@ -60,26 +51,21 @@ export class UpgradeService {
 
     await LogService.log(config.logActions.REQUEST_CREATED, memberId, `Upgrade request to ${requestedTier} created`);
 
-    // Notify member via resend configured templating
-    const subject = config.email.PENDING_SUBJECT;
-    const message = config.email.PENDING_MESSAGE(requestedTier);
-
     await NotificationService.notifyMember({
       memberId,
       memberEmail,
       memberName,
       type: 'upgrade',
-      title: subject,
-      message,
+      title: config.email.PENDING_SUBJECT,
+      message: config.email.PENDING_MESSAGE(requestedTier),
     });
 
     return data;
   }
 
   static async reviewUpgrade(requestId, action, reviewerId = '') {
-    const supabase = this.getAdminClient();
+    const supabase = getAdminClient();
 
-    // Fetch original request
     const { data: reqRow, error: fetchErr } = await supabase
       .from('upgrade_requests')
       .select('*')
@@ -94,29 +80,25 @@ export class UpgradeService {
 
     const { error: updateErr } = await supabase
       .from('upgrade_requests')
-      .update({
-        status: newStatus,
-        updated_at: new Date().toISOString()
-      })
+      .update({ status: newStatus, updated_at: new Date().toISOString() })
       .eq('id', requestId);
 
     if (updateErr) throw updateErr;
 
     await LogService.log(config.logActions.STATUS_UPDATED, reqRow.member_id, `Request ${requestId} status updated to ${newStatus}`);
 
-    if (action === 'approve') {
-      const displayLevels = {
-        Explorer: 'Level 1 Applicant',
-        Pioneer:  'Level 2 Operator',
-        Vanguard: 'Level 3 Vanguard',
-      };
-      const mappedDisplay = displayLevels[reqRow.requested_tier] || reqRow.requested_tier;
+    const displayLevels = {
+      Explorer: 'Level 1 Applicant',
+      Pioneer:  'Level 2 Operator',
+      Vanguard: 'Level 3 Vanguard',
+    };
 
+    if (action === 'approve') {
       await supabase
         .from('members')
         .update({
           tier: reqRow.requested_tier,
-          display_level: mappedDisplay,
+          display_level: displayLevels[reqRow.requested_tier] || reqRow.requested_tier,
         })
         .eq('id', reqRow.member_id);
 
