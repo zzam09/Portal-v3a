@@ -34,3 +34,11 @@ externalPort = 3000
 [[ports]]
 localPort = 24678
 externalPort = 80
+
+[userenv]
+
+[userenv.shared]
+SUPABASE_URL = "https://aibptakbrksycxyyypjq.supabase.co"
+VITE_SUPABASE_URL = "https://aibptakbrksycxyyypjq.supabase.co"
+SITE_URL = "https://aibptakbrksycxyyypjq.supabase.co"
+NODE_ENV = "development"
