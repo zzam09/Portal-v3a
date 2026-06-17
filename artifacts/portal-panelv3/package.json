@@ -9,7 +9,12 @@
     "start": "node server.js",
     "serve": "NODE_ENV=production node server.js",
     "test": "node --test tests/*.test.js",
-    "typecheck": "echo 'portal uses plain JS — no typecheck'"
+    "typecheck": "echo 'portal uses plain JS — no typecheck'",
+    "migrate:latest": "knex migrate:latest --knexfile server/db/knexfile.js",
+    "migrate:rollback": "knex migrate:rollback --knexfile server/db/knexfile.js",
+    "migrate:status": "knex migrate:status --knexfile server/db/knexfile.js",
+    "migrate:make": "knex migrate:make --knexfile server/db/knexfile.js",
+    "migrate:unlock": "knex migrate:unlock --knexfile server/db/knexfile.js"
   },
   "dependencies": {
     "@sentry/node": "^10.58.0",
@@ -17,6 +22,7 @@
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "knex": "^3.2.10",
+    "pg": "^8.20.0",
     "sqlite3": "^6.0.1",
     "winston": "^3.19.0"
   },

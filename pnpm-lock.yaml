@@ -413,6 +413,9 @@ importers:
       knex:
         specifier: ^3.2.10
         version: 3.2.10(pg@8.20.0)(sqlite3@6.0.1)
+      pg:
+        specifier: ^8.20.0
+        version: 8.20.0
       sqlite3:
         specifier: ^6.0.1
         version: 6.0.1

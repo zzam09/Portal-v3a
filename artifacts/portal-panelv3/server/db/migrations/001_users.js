@@ -1,6 +1,6 @@
 export function up(knex) {
   return knex.schema.createTable('users', (table) => {
-    table.uuid('id').primary().defaultTo(knex.fn.uuid ? knex.fn.uuid() : '1');
+    table.uuid('id').primary().defaultTo(knex.fn.uuid());
     table.string('name').notNullable();
     table.string('email').unique().notNullable();
     table.string('role');
